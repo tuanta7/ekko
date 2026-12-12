@@ -12,6 +12,10 @@ vars:
   # Docker image for cross-compilation (used when building on non-macOS)
   CROSS_IMAGE: wails-cross
 
+  # Wails >= v3.1.0 only makes the webview transparent (drawsBackground) with this tag; without it
+  # MacBackdropTransparent leaves an opaque page. Private API: drop it for Mac App Store builds.
+  EXTRA_TAGS: private_mac_apis
+
 tasks:
   build:
     summary: Builds the application

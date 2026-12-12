@@ -31,8 +31,7 @@ body,
   background: var(--color-surface);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 14px;
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  /* no backdrop-filter: macOS renders it solid whenever the window loses focus */
 }
 
 /* Recording indicator: four bars bouncing out of phase */
