@@ -3,31 +3,103 @@ name: CI
 on:
   push:
     branches: ["**"]
+    tags: ["v*"]
   pull_request:
     branches: ["**"]
 
 jobs:
-  test:
-    name: Build & Test
-    runs-on: ubuntu-latest
+  build:
+    name: Test & Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
 
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Set up Go
-        uses: actions/setup-go@v5
+      - uses: actions/setup-go@v5
         with:
-          go-version-file: "go.mod"
+          go-version-file: go.mod
 
-      - name: Download Go modules
-        run: go mod download
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
 
-      - name: Vet pure-Go packages
-        run: go vet ./services/adapter/ffmpeg ./services/chunker
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y pkg-config gcc cmake libgtk-4-dev libwebkitgtk-6.0-dev
 
-      - name: Run tests (pure-Go packages)
-        run: go test -race ./services/adapter/ffmpeg ./services/chunker
+      - name: Install wails3
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)
+
+      # CPU-only on Linux (setup-whisper.sh asks for CUDA, which runners don't have)
+      - name: Build whisper.cpp
+        run: make -C whisper/bindings/go whisper
+
+      - name: Export whisper paths
+        run: |
+          source ./assets/scripts/setup-env.sh >/dev/null
+          echo "C_INCLUDE_PATH=$C_INCLUDE_PATH" >> "$GITHUB_ENV"
+          echo "LIBRARY_PATH=$LIBRARY_PATH" >> "$GITHUB_ENV"
+
+      - name: Build
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        run: wails3 build
+
+      - name: Package macOS app
+        if: startsWith(github.ref, 'refs/tags/') && runner.os == 'macOS'
+        run: |
+          wails3 task darwin:package
+          ditto -c -k --keepParent bin/ekko.app "bin/ekko-${GITHUB_REF_NAME}-macos-arm64.zip"
+
+      - name: Package Linux deb/rpm
+        if: startsWith(github.ref, 'refs/tags/') && runner.os == 'Linux'
+        env:
+          GIT_COMMITTER_NAME: ${{ github.actor }}
+          GIT_COMMITTER_EMAIL: ${{ github.actor }}@users.noreply.github.com
+        run: |
+          ./assets/scripts/download-model.sh
+          wails3 task linux:create:deb
+          wails3 task linux:create:rpm
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test -race ./...
+
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          name: ekko-${{ runner.os }}
+          path: |
+            bin/*.zip
+            bin/*.deb
+            bin/*.rpm
+          if-no-files-found: error
+
+  release:
+    name: Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --generate-notes

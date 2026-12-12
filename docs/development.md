@@ -41,15 +41,15 @@ See `whisper/models/README.md` for the full list. Downloaded `.bin` files are ig
 Recorder (ffmpeg) -> Frame (100 ms PCM) -> Chunker -> Chunk -> Pool (whisper) -> Transcript event -> UI
 ```
 
-| Path | Role |
-|---|---|
-| `main.go` | Wires the adapters into the service and creates the window and tray |
-| `internal/config` | All tuning constants (sample rate, chunk timings, worker count) |
-| `internal/audio` | `Frame`, `Chunk`, and the `Chunker` (energy-based speech detection), see its [README](../internal/audio/README.md) |
-| `internal/transcribe` | Wails service: sessions, the whisper model pool, events to the frontend |
-| `internal/adapter/ffmpeg` | Lists sources and streams PCM frames (`pactl` on Linux, AVFoundation on macOS) |
-| `internal/adapter/whisper` | Loads a model and turns samples into text |
-| `frontend/src` | React UI; `hooks/useSession.ts` talks to the service |
+| Path                       | Role                                                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `main.go`                  | Wires the adapters into the service and creates the window and tray                                                |
+| `internal/config`          | All tuning constants (sample rate, chunk timings, worker count)                                                    |
+| `internal/audio`           | `Frame`, `Chunk`, and the `Chunker` (energy-based speech detection), see its [README](../internal/audio/README.md) |
+| `internal/transcribe`      | Wails service: sessions, the whisper model pool, events to the frontend                                            |
+| `internal/adapter/ffmpeg`  | Lists sources and streams PCM frames (`pactl` on Linux, AVFoundation on macOS)                                     |
+| `internal/adapter/whisper` | Loads a model and turns samples into text                                                                          |
+| `frontend/src`             | React UI; `hooks/useSession.ts` talks to the service                                                               |
 
 Several sessions can run at once. They share a pool of `WorkerCount` whisper models; each session's chunks are transcribed in order.
 
