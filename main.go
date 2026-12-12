@@ -3,6 +3,7 @@ package main
 import (
 	"embed"
 	"log"
+	"runtime"
 
 	"github.com/tuanta7/ekko/internal/adapter/ffmpeg"
 	"github.com/tuanta7/ekko/internal/adapter/whisper"
@@ -15,8 +16,11 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+//go:embed build/tray.png
+var trayGlyph []byte
+
 //go:embed build/appicon.png
-var trayIcon []byte
+var appIcon []byte
 
 func init() {
 	application.RegisterEvent[transcribe.PhaseEvent](transcribe.EventPhase)
@@ -55,15 +59,17 @@ func main() {
 	})
 
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:            "Ekko",
-		Frameless:        true,
-		AlwaysOnTop:      true,
-		Width:            480,
-		MinWidth:         400,
-		Height:           200,
-		MinHeight:        150,
-		BackgroundType:   application.BackgroundTypeTransparent,
-		BackgroundColour: application.NewRGBA(0, 0, 0, 0),
+		Title:       "Ekko",
+		Frameless:   true,
+		AlwaysOnTop: true,
+		Width:       480,
+		MinWidth:    400,
+		Height:      200,
+		MinHeight:   150,
+		// best effort: macOS 15+ ScreenCaptureKit may still capture it, no-op on Linux
+		ContentProtectionEnabled: true,
+		BackgroundType:           application.BackgroundTypeTransparent,
+		BackgroundColour:         application.NewRGBA(0, 0, 0, 0),
 		Mac: application.MacWindow{
 			InvisibleTitleBarHeight: 50,
 			DisableShadow:           true,
@@ -79,7 +85,12 @@ func main() {
 	menu.AddSeparator()
 	menu.Add("Quit").OnClick(func(*application.Context) { app.Quit() })
 
-	tray := app.SystemTray.New().SetIcon(trayIcon).SetMenu(menu)
+	tray := app.SystemTray.New().SetMenu(menu)
+	if runtime.GOOS == "darwin" {
+		tray.SetTemplateIcon(trayGlyph)
+	} else {
+		tray.SetIcon(appIcon) // Linux shows template icons untinted
+	}
 	tray.OnClick(tray.ShowMenu)
 
 	if err := app.Run(); err != nil {

@@ -19,3 +19,7 @@ The package ships the binary, the model, the icon and the `.desktop` entry; GTK,
 sudo apt install ./bin/ekko.deb
 sudo apt remove ekko
 ```
+
+## Screen Sharing
+
+X11 and Wayland have no way to exclude a single window from capture, so the overlay shows up in screen shares and recordings on Linux.
