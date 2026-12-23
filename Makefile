@@ -11,7 +11,7 @@ ifeq ($(shell uname -s),Darwin)
 
 setup-wails3:
 	xcode-select --install || true # WebKit comes from the system, no GTK needed
-	go install -v github.com/wailsapp/wails/v3/cmd/wails3@latest
+	go install -v github.com/wailsapp/wails/v3/cmd/wails3@3.1.0
 	wails3 doctor
 
 # blackhole-2ch is the loopback device that stands in for Pulse's monitor sinks.
